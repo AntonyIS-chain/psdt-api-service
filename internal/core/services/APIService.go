@@ -64,14 +64,17 @@ func (s *APIManagementService) CreateAPI(ctx context.Context, api *domain.API) (
 	})
 
 	// Emit APIRegistered event
-	event := domain.APIRegisteredEvent{
-		APIID:      api.ID,
-		Name:       api.Name,
-		OwnerEmail: api.OwnerID,
-		Timestamp:  time.Now().Unix(),
+	event := map[string]interface{}{
+		"event": "APIRegistered",
+		"data": map[string]string{
+			"api_id":     api.ID,
+			"name":       api.Name,
+			"owner_id":   api.OwnerID,
+			"created_at": api.CreatedAt.Format(time.RFC3339),
+		},
 	}
+	_ = s.producer.Publish(ctx, "psdt-api-events", event)
 
-	err = s.producer.Publish(ctx, "APIRegistered", event)
 	if err != nil {
 		s.logger.Error("Failed to publish APIRegistered event", map[string]interface{}{
 			"error": err.Error(),
@@ -121,13 +124,17 @@ func (s *APIManagementService) UpdateAPI(ctx context.Context, id string, updates
 	})
 
 	// Emit APIRegistered event
-	event := domain.APIRegisteredEvent{
-		APIID:      updates.ID,
-		Name:       updates.Name,
-		OwnerEmail: updates.OwnerID,
-		Timestamp:  time.Now().Unix(),
+	event := map[string]interface{}{
+		"event": "APIUpdated",
+		"data": map[string]string{
+			"api_id":     updates.ID,
+			"name":       updates.Name,
+			"owner_id":   updates.OwnerID,
+			"updated_at": updates.UpdatedAt.Format(time.RFC3339),
+		},
 	}
-	err = s.producer.Publish(ctx, "APIUpdated", event)
+	_ = s.producer.Publish(ctx, "psdt-api-events", event)
+
 	if err != nil {
 		s.logger.Error("Failed to publish APIRegistered event", map[string]interface{}{
 			"error": err.Error(),
@@ -238,13 +245,15 @@ func (s *APIManagementService) ApproveAPI(ctx context.Context, id string) error 
 	})
 
 	// Emit APIApproved event
-	event := domain.APIApprovedEvent{
-		APIID:      api.ID,
-		ApprovedBy: api.Name,
-		Timestamp:  time.Now().Unix(),
+	event := map[string]interface{}{
+		"event": "APIApproved",
+		"data": map[string]string{
+			"api_id":      api.ID,
+			"approved_by": api.UpdatedBy,
+			"timestamp":   time.Now().Format(time.RFC3339),
+		},
 	}
-
-	err = s.producer.Publish(ctx, "APIApproved", event)
+	_ = s.producer.Publish(ctx, "psdt-api-events", event)
 	if err != nil {
 		s.logger.Error("Failed to publish APIApproved event", map[string]interface{}{
 			"error": err.Error(),
@@ -263,7 +272,6 @@ func (s *APIManagementService) RejectAPI(ctx context.Context, id string, reason 
 		})
 		return fmt.Errorf("get API: %w", err)
 	}
-
 
 	api.Status = domain.StatusRejected
 	api.UpdatedAt = time.Now()
@@ -299,13 +307,17 @@ func (s *APIManagementService) RejectAPI(ctx context.Context, id string, reason 
 	})
 
 	// Emit APIRejected event
-	event := domain.APIRejectedEvent{
-		APIID:      api.ID,
-		RejectedBy: api.Name,
-		Timestamp:  time.Now().Unix(),
+	event := map[string]interface{}{
+		"event": "APIRejected",
+		"data": map[string]string{
+			"api_id":      api.ID,
+			"rejected_by": api.UpdatedBy,
+			"reason":      reason,
+			"timestamp":   time.Now().Format(time.RFC3339),
+		},
 	}
-
-	err = s.producer.Publish(ctx, "APIRejected", event)
+	_ = s.producer.Publish(ctx, "psdt-api-events", event)
+	
 	if err != nil {
 		s.logger.Error("Failed to publish APIRejected event", map[string]interface{}{
 			"error": err.Error(),
